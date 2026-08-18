@@ -5,8 +5,9 @@ import { errorMessageTh, type AvailabilityPayload, type BookingForm, type Create
 import Header from './Header';
 import BookingWizard from './BookingWizard';
 import StatusView from './StatusView';
+import LookupView from './LookupView';
 
-export type View = 'booking' | 'status';
+export type View = 'booking' | 'status' | 'lookup';
 
 interface FormErrors {
   name: boolean;
@@ -89,6 +90,12 @@ export default function ParkingApp({ initialAvailability }: ParkingAppProps) {
     setSubmitError(null);
     setStep(1);
     if (booking.data.date !== today) booking.load(today);
+  };
+
+  // A cancellation frees a Spot, so any grid showing that date is now wrong.
+  const handleCancelled = (date: string) => {
+    if (booking.data.date === date) booking.load(date);
+    if (status.data.date === date) status.load(date);
   };
 
   const switchView = (next: View) => {
@@ -187,6 +194,7 @@ export default function ParkingApp({ initialAvailability }: ParkingAppProps) {
             error={status.error}
           />
         )}
+        {view === 'lookup' && <LookupView onCancelled={handleCancelled} />}
       </main>
       <footer className="py-8 text-center text-xs text-slate-400">
         ข้อมูลการจองถูกบันทึกในฐานข้อมูลจริง · จองได้ 1 ช่องต่อเบอร์ต่อวัน ล่วงหน้าไม่เกิน 14 วัน

@@ -39,6 +39,15 @@ export default function Header({ view, onSwitchView }: HeaderProps) {
           >
             สถานะที่จอดรถ
           </button>
+          <button
+            type="button"
+            onClick={() => onSwitchView('lookup')}
+            className={`transition-step rounded-lg px-3 py-2 text-sm font-medium sm:px-4 ${
+              view === 'lookup' ? 'bg-white text-brand-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'
+            }`}
+          >
+            ตรวจสอบการจอง
+          </button>
         </nav>
       </div>
     </header>

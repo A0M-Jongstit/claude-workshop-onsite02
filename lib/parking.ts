@@ -57,6 +57,19 @@ export interface CreatedReservation {
   spotLabel: string;
 }
 
+export interface ReservationDetail {
+  ref: string;
+  spotId: string;
+  spotLabel: string;
+  zone: Zone;
+  date: string;
+  timeSlot: TimeSlotId;
+  name: string;
+  phone: string;
+  cancelled: boolean;
+  canCancel: boolean;
+}
+
 export type ApiErrorCode =
   | 'VALIDATION_ERROR'
   | 'SLOT_IN_PAST'
