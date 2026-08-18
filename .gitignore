@@ -1,0 +1,20 @@
+node_modules
+test-results
+playwright-report
+
+# Next.js
+.next
+out
+next-env.d.ts
+tsconfig.tsbuildinfo
+
+# Secrets — never commit. Contains the Supabase service role key.
+.env
+.env*.local
+
+# Vercel
+.vercel
+
+# Skill junctions — these point into .agents/, which IS committed.
+# Committing the junctions would duplicate every file in git.
+.claude/skills

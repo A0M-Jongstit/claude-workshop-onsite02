@@ -1,0 +1,7 @@
+node_modules
+.agents
+.claude
+test-results
+playwright-report
+skills-lock.json
+.next
