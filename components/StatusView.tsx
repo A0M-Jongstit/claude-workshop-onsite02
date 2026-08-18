@@ -1,39 +1,25 @@
 'use client';
 
-import { Booking, Spot, TIME_SLOT_OPTIONS, ZONES, isAvailable } from '@/lib/parking';
+import { ATOMIC_TIME_SLOT_OPTIONS, ZONES, type AvailabilityPayload, type AtomicTimeSlotId } from '@/lib/parking';
 
 interface StatusViewProps {
   statusDate: string;
   onStatusDateChange: (date: string) => void;
-  spots: Spot[];
-  bookings: Booking[];
+  availability: AvailabilityPayload;
+  loading: boolean;
+  error: string | null;
 }
 
-export default function StatusView({ statusDate, onStatusDateChange, spots, bookings }: StatusViewProps) {
+export default function StatusView({ statusDate, onStatusDateChange, availability, loading, error }: StatusViewProps) {
+  const { spots, summary } = availability;
   const spotsByZone = (zone: string) => spots.filter((s) => s.zone === zone);
-  const partialSlots = TIME_SLOT_OPTIONS.filter((o) => o.id !== 'fullday');
-
-  const statusSummary = () => {
-    let free = 0;
-    let partial = 0;
-    let full = 0;
-    spots.forEach((spot) => {
-      const availCount = partialSlots.filter((o) => isAvailable(bookings, spot.id, statusDate, o.id)).length;
-      if (availCount === partialSlots.length) free++;
-      else if (availCount === 0) full++;
-      else partial++;
-    });
-    return { free, partial, full };
-  };
-
-  const summary = statusSummary();
 
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="mb-1 text-xl font-semibold">สถานะที่จอดรถทั้งหมด</h2>
-          <p className="text-sm text-slate-400">ตรวจสอบความว่างของช่องจอดตามวันที่</p>
+          <p className="text-sm text-slate-400">{loading ? 'กำลังโหลด...' : 'ตรวจสอบความว่างของช่องจอดตามวันที่'}</p>
         </div>
         <input
           type="date"
@@ -42,6 +28,12 @@ export default function StatusView({ statusDate, onStatusDateChange, spots, book
           className="rounded-xl border border-slate-300 px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-brand-500"
         />
       </div>
+
+      {error && (
+        <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
+          {error}
+        </div>
+      )}
 
       {/* Summary cards */}
       <div className="mb-6 grid grid-cols-3 gap-3">
@@ -70,7 +62,7 @@ export default function StatusView({ statusDate, onStatusDateChange, spots, book
         </div>
       </div>
 
-      <div className="space-y-6">
+      <div className={`space-y-6 ${loading ? 'opacity-50' : ''}`}>
         {ZONES.map((zone) => (
           <div key={`status-${zone}`}>
             <h3 className="mb-2 text-sm font-semibold text-slate-500">โซน {zone}</h3>
@@ -79,7 +71,7 @@ export default function StatusView({ statusDate, onStatusDateChange, spots, book
                 <thead>
                   <tr className="text-xs text-slate-400">
                     <th className="w-16 px-1 py-1.5 text-left font-medium">ช่อง</th>
-                    {partialSlots.map((opt) => (
+                    {ATOMIC_TIME_SLOT_OPTIONS.map((opt) => (
                       <th key={opt.id} className="px-1 py-1.5 text-center font-medium">
                         {opt.short}
                       </th>
@@ -90,11 +82,11 @@ export default function StatusView({ statusDate, onStatusDateChange, spots, book
                   {spotsByZone(zone).map((spot) => (
                     <tr key={spot.id} className="border-t border-slate-100">
                       <td className="px-1 py-2 font-medium text-slate-600">{spot.number}</td>
-                      {partialSlots.map((opt) => (
+                      {ATOMIC_TIME_SLOT_OPTIONS.map((opt) => (
                         <td key={opt.id} className="px-1 py-2 text-center">
                           <span
                             className={`inline-block h-3 w-3 rounded-full ${
-                              isAvailable(bookings, spot.id, statusDate, opt.id) ? 'bg-emerald-400' : 'bg-slate-300'
+                              spot.available[opt.id as AtomicTimeSlotId] ? 'bg-emerald-400' : 'bg-slate-300'
                             }`}
                           ></span>
                         </td>

@@ -1,15 +1,16 @@
 'use client';
 
 import {
-  Booking,
-  BookingForm,
-  Spot,
   TIME_SLOT_OPTIONS,
-  TimeSlotId,
   ZONES,
   formatDate,
-  isAvailable,
-  timeSlotLabel
+  isSpotAvailable,
+  spotLabel,
+  timeSlotLabel,
+  type BookingForm,
+  type CreatedReservation,
+  type SpotAvailability,
+  type TimeSlotId
 } from '@/lib/parking';
 import type { View } from './ParkingApp';
 
@@ -20,10 +21,6 @@ interface FormErrors {
   phone: string;
 }
 
-interface LastBooking extends Booking {
-  spotLabel: string;
-}
-
 interface BookingWizardProps {
   step: number;
   setStep: (step: number) => void;
@@ -31,9 +28,14 @@ interface BookingWizardProps {
   setForm: (updater: (form: BookingForm) => BookingForm) => void;
   errors: FormErrors;
   today: string;
-  spots: Spot[];
-  bookings: Booking[];
-  lastBooking: LastBooking | null;
+  maxDate: string;
+  onDateChange: (date: string) => void;
+  spots: SpotAvailability[];
+  loading: boolean;
+  availabilityError: string | null;
+  submitting: boolean;
+  submitError: string | null;
+  lastReservation: CreatedReservation | null;
   onGoToConfirm: () => void;
   onConfirmBooking: () => void;
   onResetForm: () => void;
@@ -47,9 +49,14 @@ export default function BookingWizard({
   setForm,
   errors,
   today,
+  maxDate,
+  onDateChange,
   spots,
-  bookings,
-  lastBooking,
+  loading,
+  availabilityError,
+  submitting,
+  submitError,
+  lastReservation,
   onGoToConfirm,
   onConfirmBooking,
   onResetForm,
@@ -57,20 +64,16 @@ export default function BookingWizard({
 }: BookingWizardProps) {
   const spotsByZone = (zone: string) => spots.filter((s) => s.zone === zone);
 
-  const selectedSpotLabel = () => {
-    const spot = spots.find((s) => s.id === form.spotId);
-    return spot ? `โซน ${spot.zone} - ช่อง ${spot.number}` : '-';
-  };
+  const selectedSpotLabel = () => spotLabel(spots.find((s) => s.id === form.spotId));
 
-  const spotClass = (spot: Spot) => {
-    const available = isAvailable(bookings, spot.id, form.date, form.timeSlot);
-    if (!available) return 'bg-slate-100 border-slate-200 text-slate-300 cursor-not-allowed';
+  const spotClass = (spot: SpotAvailability) => {
+    if (!isSpotAvailable(spot, form.timeSlot)) return 'bg-slate-100 border-slate-200 text-slate-300 cursor-not-allowed';
     if (form.spotId === spot.id) return 'bg-brand-600 border-brand-600 text-white shadow-sm scale-105';
     return 'bg-emerald-50 border-emerald-300 text-emerald-700 hover:bg-emerald-100 cursor-pointer';
   };
 
-  const selectSpot = (spot: Spot) => {
-    if (!isAvailable(bookings, spot.id, form.date, form.timeSlot)) return;
+  const selectSpot = (spot: SpotAvailability) => {
+    if (!isSpotAvailable(spot, form.timeSlot)) return;
     setForm((f) => ({ ...f, spotId: f.spotId === spot.id ? null : spot.id }));
   };
 
@@ -117,6 +120,17 @@ export default function BookingWizard({
           <h2 className="mb-1 text-xl font-semibold">เลือกวัน เวลา และช่องจอด</h2>
           <p className="mb-6 text-sm text-slate-400">เลือกวันที่และช่วงเวลาที่ต้องการ จากนั้นเลือกช่องจอดที่ว่าง</p>
 
+          {submitError && (
+            <div className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
+              {submitError}
+            </div>
+          )}
+          {availabilityError && (
+            <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-700">
+              {availabilityError}
+            </div>
+          )}
+
           <div className="mb-6 grid gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1.5 block text-sm font-medium text-slate-600">วันที่ต้องการจอด</label>
@@ -124,7 +138,8 @@ export default function BookingWizard({
                 type="date"
                 value={form.date}
                 min={today}
-                onChange={(e) => setForm((f) => ({ ...f, date: e.target.value, spotId: null }))}
+                max={maxDate}
+                onChange={(e) => onDateChange(e.target.value)}
                 className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500"
               />
             </div>
@@ -161,7 +176,7 @@ export default function BookingWizard({
           </div>
 
           {/* Zones */}
-          <div className="space-y-6">
+          <div className={`space-y-6 ${loading ? 'pointer-events-none opacity-50' : ''}`}>
             {ZONES.map((zone) => (
               <div key={zone}>
                 <h3 className="mb-2 text-sm font-semibold text-slate-500">โซน {zone}</h3>
@@ -171,7 +186,7 @@ export default function BookingWizard({
                       key={spot.id}
                       type="button"
                       onClick={() => selectSpot(spot)}
-                      disabled={!isAvailable(bookings, spot.id, form.date, form.timeSlot)}
+                      disabled={loading || !isSpotAvailable(spot, form.timeSlot)}
                       className={`transition-step flex aspect-square items-center justify-center rounded-lg border text-xs font-medium sm:text-sm ${spotClass(spot)}`}
                     >
                       <span>{spot.number}</span>
@@ -283,20 +298,30 @@ export default function BookingWizard({
             </div>
           </dl>
 
+          {submitError && (
+            <div className="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
+              {submitError}
+            </div>
+          )}
+
           <div className="mt-8 flex justify-between">
             <button
               type="button"
               onClick={() => setStep(2)}
-              className="transition-step rounded-xl px-5 py-2.5 text-sm font-medium text-slate-500 hover:bg-slate-100"
+              disabled={submitting}
+              className="transition-step rounded-xl px-5 py-2.5 text-sm font-medium text-slate-500 hover:bg-slate-100 disabled:opacity-50"
             >
               ← แก้ไขข้อมูล
             </button>
             <button
               type="button"
               onClick={onConfirmBooking}
-              className="transition-step rounded-xl bg-emerald-600 px-6 py-2.5 text-sm font-medium text-white hover:bg-emerald-700"
+              disabled={submitting}
+              className={`transition-step rounded-xl px-6 py-2.5 text-sm font-medium text-white ${
+                submitting ? 'cursor-not-allowed bg-slate-400' : 'bg-emerald-600 hover:bg-emerald-700'
+              }`}
             >
-              ✓ ยืนยันการจอง
+              {submitting ? 'กำลังบันทึก...' : '✓ ยืนยันการจอง'}
             </button>
           </div>
         </div>
@@ -313,23 +338,25 @@ export default function BookingWizard({
 
           <div className="mb-6 rounded-xl border border-brand-100 bg-brand-50 px-4 py-3">
             <p className="mb-0.5 text-xs text-brand-500">รหัสการจอง</p>
-            <p className="text-lg font-bold tracking-wider text-brand-700">{lastBooking?.ref}</p>
+            <p className="text-lg font-bold tracking-wider text-brand-700">{lastReservation?.ref}</p>
           </div>
 
           <dl className="mb-8 divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 text-left text-sm">
             <div className="flex justify-between bg-slate-50 px-4 py-2.5">
               <dt className="text-slate-400">ช่องจอด</dt>
-              <dd className="font-medium">{lastBooking?.spotLabel}</dd>
+              <dd className="font-medium">{lastReservation?.spotLabel}</dd>
             </div>
             <div className="flex justify-between px-4 py-2.5">
               <dt className="text-slate-400">วันที่ / เวลา</dt>
               <dd className="font-medium">
-                {lastBooking ? `${formatDate(lastBooking.date)} · ${timeSlotLabel(lastBooking.timeSlot)}` : ''}
+                {lastReservation
+                  ? `${formatDate(lastReservation.date)} · ${timeSlotLabel(lastReservation.timeSlot)}`
+                  : ''}
               </dd>
             </div>
             <div className="flex justify-between bg-slate-50 px-4 py-2.5">
               <dt className="text-slate-400">ผู้จอง</dt>
-              <dd className="font-medium">{lastBooking?.name}</dd>
+              <dd className="font-medium">{form.name}</dd>
             </div>
           </dl>
 
